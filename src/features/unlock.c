@@ -7,6 +7,7 @@
 #include "game/event_flag.h"
 #include "game/grace.h"
 #include "game/boss.h"
+#include "game/world_map.h"
 
 typedef bool (*SkipFn)(uint32_t id);
 typedef uint32_t(*FlagFn)(const void* row);
@@ -56,5 +57,9 @@ void unlock_all(void) {
 	int graces = set_flags_from_param(PARAM_BONFIRE, grace_flag, skip_grace);
 	int maps = set_flags_from_param(PARAM_MAPPIECE, map_flag, NULL);
 
-	log_msg("Graces set: %d, map pieces set: %d", graces, maps);
+	// Unlocks change map layer keybinds. Change log number if any further get added
+	event_flag_set(WORLD_MAP_UNDERGROUND);
+	event_flag_set(WORLD_MAP_DLC);
+
+	log_msg("Graces set: %d, map pieces set: %d, map layers set: 2", graces, maps);
 }
