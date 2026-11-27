@@ -8,6 +8,7 @@
 #include "game/grace.h"
 #include "game/boss.h"
 #include "game/world_map.h"
+#include "game/mod_flag.h"
 
 typedef bool (*SkipFn)(uint32_t id);
 typedef uint32_t(*FlagFn)(const void* row);
@@ -30,6 +31,13 @@ static bool skip_grace(uint32_t id) {
 	return maliketh_defeated ? grace_is_royal_capital(id) : grace_is_ashen_capital(id);
 }
 
+static bool skip_grace_non_ashen(uint32_t id) {
+	if (grace_is_ashen_capital(id))
+		return false;
+
+	return true;
+}
+
 static int set_flags_from_param(int index, FlagFn get_flag, SkipFn skip) {
 	ParamTable* table = param_get_table(index);
 	if (table == NULL) { log_msg("param %d not ready", index); return 0; }
@@ -39,12 +47,8 @@ static int set_flags_from_param(int index, FlagFn get_flag, SkipFn skip) {
 	for (uint16_t i = 0; i < table->row_count; i++) {
 		uint32_t flag_id = get_flag(param_row_data(table, i));
 
-		if (skip != NULL && skip(flag_id)) {
-		#ifdef _DEBUG
-			log_msg("skip flag %u", flag_id);
-		#endif
+		if (skip != NULL && skip(flag_id))
 			continue;
-		}
 
 		event_flag_set(flag_id);
 		count++;
@@ -53,7 +57,7 @@ static int set_flags_from_param(int index, FlagFn get_flag, SkipFn skip) {
 	return count;
 }
 
-void unlock_all(void) {
+static void unlock_initial(void) {
 	int graces = set_flags_from_param(PARAM_BONFIRE, grace_flag, skip_grace);
 	int maps = set_flags_from_param(PARAM_MAPPIECE, map_flag, NULL);
 
@@ -62,4 +66,24 @@ void unlock_all(void) {
 	event_flag_set(WORLD_MAP_DLC);
 
 	log_msg("Graces set: %d, map pieces set: %d, map layers set: 2", graces, maps);
+
+	if (graces > 0 && maps > 0)
+		event_flag_set(MOD_FLAG_INITIAL_UNLOCK);
+}
+
+static void unlock_ashen_capital(void) {
+	if (!boss_is_defeated(BOSS_MALIKETH)) return;
+
+	int graces = set_flags_from_param(PARAM_BONFIRE, grace_flag, skip_grace_non_ashen);
+
+	log_msg("Ashen capital graces set: %d", graces);
+}
+
+void unlock_all(void) {
+	if (!event_flag_get(MOD_FLAG_INITIAL_UNLOCK)) {
+		unlock_initial();
+		return;
+	}
+
+	unlock_ashen_capital();
 }
